@@ -178,9 +178,20 @@ function showCode(code, info) {
   qr.make();
   $("code-value").textContent = code;
   $("code-qr").innerHTML = qr.createSvgTag({ cellSize: 6, margin: 3, scalable: true, alt: "QR code for " + code });
+  $("code-url").href = $("code-url").textContent = link; // tap it to rate it yourself (opens a new tab)
+  $("copy-link").textContent = "Copy link";
   $("code-info").textContent = info;
   $("code-result").hidden = false;
 }
+
+$("copy-link").addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText($("code-url").href);
+    $("copy-link").textContent = "Copied ✓";
+  } catch {
+    $("copy-link").textContent = "Copy failed, press and hold the link";
+  }
+});
 
 // ---------- active codes: add someone late ----------
 function renderActive() {

@@ -251,6 +251,8 @@ button.link, a.link { background: none; border: none; padding: 0; color: var(--m
 .code-qr { width: min(240px, 70vw); margin: 16px auto 0; background: #fff; border-radius: 12px; overflow: hidden; }
 .code-qr svg { display: block; width: 100%; height: auto; }
 .code-qr:empty { display: none; }
+.code-link { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 14px; }
+.code-link a { color: var(--berenjena); font-size: 0.9rem; font-weight: 600; text-decoration: underline; overflow-wrap: anywhere; }
 .code-result .meta { margin-top: 8px; color: var(--berenjena); font-weight: 600; }
 
 @keyframes pop {
