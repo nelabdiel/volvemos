@@ -21,7 +21,7 @@ async function adminApi(body) {
 function logOut() {
   token = null;
   sessionStorage.removeItem("adminToken");
-  $("panel").hidden = true;
+  $("panel").hidden = $("otp-form").hidden = true;
   $("login-form").hidden = false;
 }
 
@@ -48,7 +48,7 @@ function latestReviews(reviews) {
 }
 
 function showPanel() {
-  $("login-form").hidden = true;
+  $("login-form").hidden = $("otp-form").hidden = true;
   $("panel").hidden = false;
 }
 
@@ -292,19 +292,38 @@ $("code-form").addEventListener("submit", async (e) => {
 });
 
 // ---------- events ----------
+// Step 1: password. If it's right, the server gives a 5-minute pass for step 2.
+let pass = null;
 $("login-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   msg.textContent = "Checking…";
   try {
-    const res = await callApi({ action: "login", password: $("password").value, otp: $("otp").value });
-    token = res.token;
+    pass = (await callApi({ action: "login", password: $("password").value })).token;
+    $("password").value = "";
+    $("login-form").hidden = true;
+    $("otp-form").hidden = false;
+    $("otp").focus();
+    msg.textContent = "";
+  } catch (err) {
+    msg.textContent = err.message;
+  }
+});
+
+// Step 2: authenticator code → 12-hour session token.
+$("otp-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  msg.textContent = "Checking…";
+  try {
+    token = (await callApi({ action: "verify_code", pass, otp: $("otp").value })).token;
     sessionStorage.setItem("adminToken", token);
-    $("password").value = $("otp").value = "";
+    $("otp").value = "";
+    pass = null;
     await load();
     showPanel();
     msg.textContent = "";
   } catch (err) {
     msg.textContent = err.message;
+    if (err.message.includes("too long")) logOut(); // pass expired: back to the password step
   }
 });
 

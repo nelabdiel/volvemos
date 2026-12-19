@@ -121,23 +121,31 @@ async function sessionKey() {
   return crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
 }
 
-// Token: "<expiry ms>.<HMAC of 'admin:<expiry ms>'>"
-async function newSession() {
-  const exp = Date.now() + SESSION_HOURS * 3_600_000;
-  const sig = await crypto.subtle.sign("HMAC", await sessionKey(), new TextEncoder().encode("admin:" + exp));
+// Signed tokens: "<expiry ms>.<HMAC of '<purpose>:<expiry ms>'>". Two purposes:
+// "password" (5 minutes, password was right, now ask for the code) and
+// "admin" (12 hours, fully logged in). One can't be used as the other.
+async function signToken(purpose: string, ms: number) {
+  const exp = Date.now() + ms;
+  const sig = await crypto.subtle.sign("HMAC", await sessionKey(), new TextEncoder().encode(`${purpose}:${exp}`));
   return { token: `${exp}.${b64url(new Uint8Array(sig))}`, expires_at: new Date(exp).toISOString() };
 }
 
-async function checkAdmin(token: unknown) {
+async function tokenOk(purpose: string, token: unknown) {
   const [exp, sig] = String(token ?? "").split(".");
-  let ok = false;
   try {
-    ok = Number(exp) > Date.now() &&
-      (await crypto.subtle.verify("HMAC", await sessionKey(), fromB64url(sig ?? ""), new TextEncoder().encode("admin:" + exp)));
+    return Number(exp) > Date.now() &&
+      (await crypto.subtle.verify("HMAC", await sessionKey(), fromB64url(sig ?? ""), new TextEncoder().encode(`${purpose}:${exp}`)));
   } catch (err) {
     if (String(err).includes("secrets")) throw err;
+    return false;
   }
-  if (!ok) throw new UserError("Session expired, log in again");
+}
+
+const PASSWORD_STEP_MINUTES = 5;
+const newSession = () => signToken("admin", SESSION_HOURS * 3_600_000);
+
+async function checkAdmin(token: unknown) {
+  if (!(await tokenOk("admin", token))) throw new UserError("Session expired, log in again");
 }
 
 // ---------- meal codes ----------
@@ -217,13 +225,19 @@ async function toFriends(raw: unknown[]) {
 // ---------- actions ----------
 async function handle(body: Record<string, unknown>, ip: string) {
   switch (body.action) {
-    // Admin: password + authenticator code → a 12-hour session token.
+        // Admin step 1: password → a 5-minute pass to enter the authenticator code.
     case "login": {
       await startAttempt(ip);
-      const passwordOk = await checkPassword(body.password);
-      const codeOk = await checkTotp(body.otp);
-      if (!passwordOk || !codeOk) throw new UserError("Wrong password or code"); // don't say which
-      await db.from("login_failures").delete().gte("at", "1970-01-01"); // a real login clears the count
+      if (!(await checkPassword(body.password))) throw new UserError("Wrong password");
+      return await signToken("password", PASSWORD_STEP_MINUTES * 60_000);
+    }
+
+    // Admin step 2: that pass + authenticator code → a 12-hour session token.
+    case "verify_code": {
+      await startAttempt(ip);
+      if (!(await tokenOk("password", body.pass))) throw new UserError("That took too long. Enter your password again.");
+      if (!(await checkTotp(body.otp))) throw new UserError("Wrong code");
+      await db.from("login_failures").delete().gte("at", "1970-01-01"); // a full login clears the count
       return await newSession();
     }
 
