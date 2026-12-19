@@ -1,7 +1,8 @@
 // Supabase Edge Function: the only way to write to the database.
 // Runs on Supabase's servers (Deno), not on GitHub Pages.
 // Deploy: bunx supabase functions deploy api --no-verify-jwt
-// Secrets: ADMIN_PASSWORD_HASH, ADMIN_PEPPER (from scripts/hash_password.py).
+// Secrets: ADMIN_PASSWORD_HASH, ADMIN_PEPPER (from scripts/hash_password.py),
+//          ADMIN_TOTP_SECRET, ADMIN_SESSION_KEY (from scripts/setup_mfa.py).
 // SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase automatically.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -30,7 +31,7 @@ async function pbkdf2(password: string, salt: Uint8Array, iterations: number) {
   return new Uint8Array(bits);
 }
 
-async function checkAdmin(password: unknown) {
+async function checkPassword(password: unknown) {
   const [alg, iterations, salt, expected] = (Deno.env.get("ADMIN_PASSWORD_HASH") ?? "").split(":");
   const pepper = Deno.env.get("ADMIN_PEPPER") ?? "";
   if (alg !== "pbkdf2-sha256" || !pepper) throw new Error("Admin secrets are not set");
@@ -40,7 +41,103 @@ async function checkAdmin(password: unknown) {
   // Constant-time comparison
   let diff = actual.length ^ want.length;
   for (let i = 0; i < actual.length; i++) diff |= actual[i] ^ (want[i] ?? 0);
-  if (diff !== 0) throw new UserError("Wrong password");
+  return diff === 0;
+}
+
+// ---------- authenticator app code (TOTP, RFC 6238: SHA-1, 6 digits, 30 seconds) ----------
+function base32Decode(s: string) {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  let bits = 0, value = 0;
+  const out: number[] = [];
+  for (const c of s.toUpperCase().replace(/[=\s]/g, "")) {
+    const i = alphabet.indexOf(c);
+    if (i < 0) throw new Error("ADMIN_TOTP_SECRET is not base32");
+    value = (value << 5) | i;
+    bits += 5;
+    if (bits >= 8) {
+      out.push((value >>> (bits - 8)) & 255);
+      bits -= 8;
+    }
+  }
+  return new Uint8Array(out);
+}
+
+async function totpAt(key: CryptoKey, step: number) {
+  const msg = new DataView(new ArrayBuffer(8));
+  msg.setUint32(0, Math.floor(step / 2 ** 32));
+  msg.setUint32(4, step >>> 0);
+  const h = new Uint8Array(await crypto.subtle.sign("HMAC", key, msg.buffer));
+  const o = h[h.length - 1] & 15;
+  const n = ((h[o] & 127) << 24) | (h[o + 1] << 16) | (h[o + 2] << 8) | h[o + 3];
+  return String(n % 1_000_000).padStart(6, "0");
+}
+
+async function checkTotp(code: unknown) {
+  const secret = Deno.env.get("ADMIN_TOTP_SECRET");
+  if (!secret) throw new Error("Admin secrets are not set");
+  const key = await crypto.subtle.importKey("raw", base32Decode(secret), { name: "HMAC", hash: "SHA-1" }, false, ["sign"]);
+  const typed = String(code ?? "").replace(/\s/g, "");
+  const now = Math.floor(Date.now() / 30_000);
+  // Accept the previous and next 30-second window too, for clock drift and slow typing.
+  for (const step of [now - 1, now, now + 1]) if ((await totpAt(key, step)) === typed) return true;
+  return false;
+}
+
+// ---------- login limits ----------
+// A wrong password or code from one IP 5 times, or 10 times in total from any
+// IPs, within 15 minutes blocks admin login until those attempts age out.
+// To unlock early, run in the SQL Editor:  delete from login_failures;
+const LIMIT_MINUTES = 15;
+const MAX_PER_IP = 5;
+const MAX_TOTAL = 10;
+
+const clientIp = (req: Request) => (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "unknown";
+
+// Records the attempt as a failure *before* checking, so firing many attempts
+// at once can't slip past the limit; a successful login clears it again.
+async function startAttempt(ip: string) {
+  const id = crypto.randomUUID();
+  const ins = await db.from("login_failures").insert({ id, ip });
+  if (ins.error) throw ins.error;
+  const since = new Date(Date.now() - LIMIT_MINUTES * 60_000).toISOString();
+  const { data, error } = await db.from("login_failures").select("ip").gt("at", since);
+  if (error) throw error;
+  const mine = data.filter((r) => r.ip === ip).length;
+  if (mine > MAX_PER_IP || data.length > MAX_TOTAL) {
+    // Over the limit: don't count this one too, so the block ends 15 minutes after the last real try.
+    await db.from("login_failures").delete().eq("id", id);
+    throw new UserError(`Too many wrong attempts. Try again in up to ${LIMIT_MINUTES} minutes.`);
+  }
+}
+
+// ---------- admin session (so the password isn't sent or stored after login) ----------
+const SESSION_HOURS = 12;
+const b64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const fromB64url = (s: string) => fromB64(s.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (s.length % 4)) % 4));
+
+async function sessionKey() {
+  const secret = Deno.env.get("ADMIN_SESSION_KEY");
+  if (!secret) throw new Error("Admin secrets are not set");
+  return crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
+}
+
+// Token: "<expiry ms>.<HMAC of 'admin:<expiry ms>'>"
+async function newSession() {
+  const exp = Date.now() + SESSION_HOURS * 3_600_000;
+  const sig = await crypto.subtle.sign("HMAC", await sessionKey(), new TextEncoder().encode("admin:" + exp));
+  return { token: `${exp}.${b64url(new Uint8Array(sig))}`, expires_at: new Date(exp).toISOString() };
+}
+
+async function checkAdmin(token: unknown) {
+  const [exp, sig] = String(token ?? "").split(".");
+  let ok = false;
+  try {
+    ok = Number(exp) > Date.now() &&
+      (await crypto.subtle.verify("HMAC", await sessionKey(), fromB64url(sig ?? ""), new TextEncoder().encode("admin:" + exp)));
+  } catch (err) {
+    if (String(err).includes("secrets")) throw err;
+  }
+  if (!ok) throw new UserError("Session expired, log in again");
 }
 
 // ---------- meal codes ----------
@@ -118,16 +215,21 @@ async function toFriends(raw: unknown[]) {
 }
 
 // ---------- actions ----------
-async function handle(body: Record<string, unknown>) {
+async function handle(body: Record<string, unknown>, ip: string) {
   switch (body.action) {
+    // Admin: password + authenticator code → a 12-hour session token.
     case "login": {
-      await checkAdmin(body.password);
-      return { ok: true };
+      await startAttempt(ip);
+      const passwordOk = await checkPassword(body.password);
+      const codeOk = await checkTotp(body.otp);
+      if (!passwordOk || !codeOk) throw new UserError("Wrong password or code"); // don't say which
+      await db.from("login_failures").delete().gte("at", "1970-01-01"); // a real login clears the count
+      return await newSession();
     }
 
     // Admin: everything, including names (the public key can't read friends or reviews).
     case "admin_data": {
-      await checkAdmin(body.password);
+      await checkAdmin(body.token);
       await deleteEmptyVisits(); // tidy up unused codes whenever the admin page loads
       const [f, p, r, v, g] = await Promise.all([
         db.from("friends").select("name").order("name"),
@@ -143,7 +245,7 @@ async function handle(body: Record<string, unknown>) {
     // Admin: create a new place (or pick an existing one), say who's at the table,
     // and get a 60-minute code for that visit.
     case "create_code": {
-      await checkAdmin(body.password);
+      await checkAdmin(body.token);
       const guests = await toFriends(Array.isArray(body.guests) ? body.guests : []);
       if (!guests.length) throw new UserError("Pick who's at the table");
       let placeId = body.place_id as string | undefined;
@@ -174,7 +276,7 @@ async function handle(body: Record<string, unknown>) {
 
     // Admin: add someone to a visit whose code is still valid (e.g. they arrived late).
     case "add_guest": {
-      await checkAdmin(body.password);
+      await checkAdmin(body.token);
       const visit = await findCode(body.code);
       const [friend] = await toFriends([body.name]);
       if (!friend) throw new UserError("Enter a name");
@@ -222,7 +324,7 @@ async function handle(body: Record<string, unknown>) {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
-    return reply(await handle(await req.json()));
+    return reply(await handle(await req.json(), clientIp(req)));
   } catch (err) {
     if (err instanceof UserError) return reply({ error: err.message }, 400);
     console.error(err);

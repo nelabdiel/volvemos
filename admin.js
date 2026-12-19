@@ -1,6 +1,6 @@
-// The password is kept in sessionStorage (cleared when the tab closes) and sent
-// with each admin request; the Edge Function checks it against the hash every time.
-let password = sessionStorage.getItem("adminPassword");
+// Logging in (password + authenticator code) returns a 12-hour session token.
+// Only the token is kept, in sessionStorage (cleared when the tab closes).
+let token = sessionStorage.getItem("adminToken");
 let data = { friends: [], places: [], reviews: [], visits: [], guests: [] };
 let latest = []; // each friend's most recent review per place
 let newGuests = []; // people typed in for the next code who aren't friends yet
@@ -8,8 +8,25 @@ const LOVED = 4; // stars needed to count as "loved"
 const msg = $("msg");
 
 // ---------- load (names come only through the admin function) ----------
+// Admin requests carry the token; an expired one sends you back to the login form.
+async function adminApi(body) {
+  try {
+    return await callApi({ ...body, token });
+  } catch (err) {
+    if (err.message.includes("log in again")) logOut();
+    throw err;
+  }
+}
+
+function logOut() {
+  token = null;
+  sessionStorage.removeItem("adminToken");
+  $("panel").hidden = true;
+  $("login-form").hidden = false;
+}
+
 async function load() {
-  data = await callApi({ action: "admin_data", password });
+  data = await adminApi({ action: "admin_data" });
   latest = latestReviews(data.reviews);
   renderWho();
   renderDecide();
@@ -30,10 +47,7 @@ function latestReviews(reviews) {
   return [...byKey.values()];
 }
 
-async function login(pw) {
-  password = pw;
-  await load(); // throws "Wrong password" if it isn't
-  sessionStorage.setItem("adminPassword", pw);
+function showPanel() {
   $("login-form").hidden = true;
   $("panel").hidden = false;
 }
@@ -228,7 +242,7 @@ $("active-list").addEventListener("click", async (e) => {
   const name = document.querySelector(`#active-list input[data-for="${code}"]`).value;
   msg.textContent = "";
   try {
-    await callApi({ action: "add_guest", password, code, name });
+    await adminApi({ action: "add_guest", code, name });
     await load();
   } catch (err) {
     msg.textContent = err.message;
@@ -248,10 +262,9 @@ $("code-form").addEventListener("submit", async (e) => {
     const guests = checkedGuests();
     if (!guests.length) throw new Error("Tick who's at the table.");
     const body = placeId
-      ? { action: "create_code", password, place_id: placeId, guests }
+      ? { action: "create_code", place_id: placeId, guests }
       : {
           action: "create_code",
-          password,
           guests,
           name: $("np-name").value,
           area: $("np-area").value,
@@ -259,7 +272,7 @@ $("code-form").addEventListener("submit", async (e) => {
           price: $("np-price").value,
           ...chosenCity(),
         };
-    const res = await callApi(body);
+    const res = await adminApi(body);
 
     const placeName = placeId ? $("place-select").selectedOptions[0].textContent : $("np-name").value.trim();
     showCode(res.code, `${placeName} for ${res.guests.length} people, valid until ${timeStr(res.expires_at)}`);
@@ -283,7 +296,12 @@ $("login-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   msg.textContent = "Checking…";
   try {
-    await login($("password").value);
+    const res = await callApi({ action: "login", password: $("password").value, otp: $("otp").value });
+    token = res.token;
+    sessionStorage.setItem("adminToken", token);
+    $("password").value = $("otp").value = "";
+    await load();
+    showPanel();
     msg.textContent = "";
   } catch (err) {
     msg.textContent = err.message;
@@ -301,9 +319,9 @@ document.querySelectorAll("nav button").forEach((btn) =>
 );
 
 $("logout").addEventListener("click", () => {
-  sessionStorage.removeItem("adminPassword");
+  logOut();
   location.reload();
 });
 
-// Stay logged in across reloads within the same tab.
-if (password) login(password).catch(() => sessionStorage.removeItem("adminPassword"));
+// Stay logged in across reloads within the same tab, until the token expires.
+if (token) load().then(showPanel).catch(logOut);
