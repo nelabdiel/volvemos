@@ -139,3 +139,12 @@ document.querySelectorAll("nav button").forEach((btn) =>
 );
 
 refresh().catch((err) => alert("Could not load data: " + err.message));
+
+// Opened from a QR code (?code=ABC123): go to Rate and open that code right away.
+const linkCode = new URLSearchParams(location.search).get("code");
+if (linkCode) {
+  history.replaceState(null, "", location.pathname); // keep the code out of bookmarks and history
+  document.querySelector('nav button[data-tab="rate"]').click();
+  $("code").value = linkCode;
+  $("code-form").requestSubmit();
+}

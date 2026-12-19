@@ -169,6 +169,19 @@ $("new-guest").addEventListener("keydown", (e) => {
   }
 });
 
+// ---------- show a code and its QR ----------
+// The QR opens the public page with ?code=..., which goes straight to "pick your name".
+function showCode(code, info) {
+  const link = new URL("./?code=" + encodeURIComponent(code), location.href).href;
+  const qr = qrcode(0, "M"); // 0 = pick the size automatically
+  qr.addData(link);
+  qr.make();
+  $("code-value").textContent = code;
+  $("code-qr").innerHTML = qr.createSvgTag({ cellSize: 6, margin: 3, scalable: true, alt: "QR code for " + code });
+  $("code-info").textContent = info;
+  $("code-result").hidden = false;
+}
+
 // ---------- active codes: add someone late ----------
 function renderActive() {
   const now = new Date().toISOString();
@@ -182,6 +195,7 @@ function renderActive() {
             <strong>${placeLabel(placeById.get(v.place_id))}</strong>
             <div class="meta">${esc(v.code)}, valid until ${timeStr(v.expires_at)}</div>
             <div class="meta">${who}</div>
+            <button type="button" class="secondary" data-qr="${esc(v.code)}" data-info="${esc(placeById.get(v.place_id)?.name || "")}, valid until ${timeStr(v.expires_at)}">Show QR</button>
             <div class="add-row">
               <input placeholder="Add a name" autocomplete="off" data-for="${esc(v.code)}">
               <button type="button" class="secondary" data-code="${esc(v.code)}">Add</button>
@@ -193,6 +207,11 @@ function renderActive() {
 }
 
 $("active-list").addEventListener("click", async (e) => {
+  if (e.target.dataset.qr) {
+    showCode(e.target.dataset.qr, e.target.dataset.info);
+    $("code-result").scrollIntoView({ behavior: "smooth", block: "center" });
+    return;
+  }
   const code = e.target.dataset.code;
   if (!code) return;
   const name = document.querySelector(`#active-list input[data-for="${code}"]`).value;
@@ -232,9 +251,7 @@ $("code-form").addEventListener("submit", async (e) => {
     const res = await callApi(body);
 
     const placeName = placeId ? $("place-select").selectedOptions[0].textContent : $("np-name").value.trim();
-    $("code-value").textContent = res.code;
-    $("code-info").textContent = `${placeName} for ${res.guests.length} people, valid until ${timeStr(res.expires_at)}`;
-    $("code-result").hidden = false;
+    showCode(res.code, `${placeName} for ${res.guests.length} people, valid until ${timeStr(res.expires_at)}`);
 
     if (!placeId) {
       const { city, state } = chosenCity();
