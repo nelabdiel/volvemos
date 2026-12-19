@@ -1,0 +1,258 @@
+/* Volvemos? · "noche de salir": a warm bar at 9pm. */
+:root {
+  --berenjena: #2B1530; /* page */
+  --uva: #3D2045;       /* surfaces */
+  --uva-hi: #4E2A58;    /* hover / borders */
+  --mango: #FFB547;     /* actions, stars, price */
+  --hibisco: #FF5C8A;   /* scores, active state */
+  --coco: #FFF1E4;      /* text */
+  --lavanda: #C8B3CF;   /* secondary text */
+  --rule: rgba(200, 179, 207, 0.18);
+
+  --font: "Bricolage Grotesque", system-ui, sans-serif;
+  color-scheme: dark; /* native selects and pickers render dark */
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0 auto;
+  max-width: 600px;
+  padding: 0 20px 64px;
+  font-family: var(--font);
+  font-size: 1.0625rem;
+  line-height: 1.45;
+  background: var(--berenjena);
+  color: var(--coco);
+}
+
+/* ---------- header: the wordmark is the one loud thing ---------- */
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 28px 0 20px;
+}
+h1 {
+  margin: 0;
+  font-size: clamp(3rem, 15vw, 4.5rem);
+  font-weight: 800;
+  font-variation-settings: "opsz" 96, "wdth" 75;
+  line-height: 0.9;
+  letter-spacing: -0.02em;
+  color: var(--mango);
+}
+.admin-page h1 { font-size: 2.75rem; }
+header a.link { margin-top: 8px; font-size: 0.95rem; color: var(--lavanda); }
+header a.link:hover { color: var(--coco); }
+
+h2 {
+  margin: 28px 0 10px;
+  font-size: 1.6rem;
+  font-weight: 700;
+  font-variation-settings: "opsz" 48;
+  line-height: 1.1;
+}
+h3 {
+  margin: 32px 0 2px;
+  font-size: 1.25rem;
+  font-weight: 700;
+  font-variation-settings: "opsz" 32;
+}
+
+/* ---------- tabs as a pill switch ---------- */
+nav {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  background: var(--uva);
+  border-radius: 999px;
+}
+nav button {
+  flex: 1;
+  padding: 10px 8px;
+  background: none;
+  border: none;
+  border-radius: 999px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--lavanda);
+  cursor: pointer;
+}
+nav button:hover { color: var(--coco); }
+nav button.active { background: var(--hibisco); color: var(--berenjena); }
+
+.tab { display: none; }
+.tab.active { display: block; }
+
+.hint { margin: 0 0 12px; font-size: 0.9rem; color: var(--lavanda); }
+.meta { font-size: 0.9rem; font-weight: 400; color: var(--lavanda); }
+.price { margin-left: 8px; font-size: 0.9rem; font-weight: 700; color: var(--mango); }
+
+/* ---------- forms ---------- */
+select, input, textarea, button { font: inherit; }
+select, input, textarea {
+  width: 100%;
+  padding: 12px 14px;
+  background: var(--uva);
+  border: 1px solid var(--uva-hi);
+  border-radius: 14px;
+  color: var(--coco);
+}
+::placeholder { color: var(--lavanda); opacity: 0.7; }
+
+:focus-visible { outline: 3px solid var(--mango); outline-offset: 2px; }
+select:focus-visible, input:focus-visible, textarea:focus-visible { outline-offset: 0; border-color: var(--mango); }
+
+form { display: flex; flex-direction: column; gap: 16px; }
+form label, .field-label { display: flex; flex-direction: column; gap: 6px; font-weight: 600; }
+#new-place { display: flex; flex-direction: column; gap: 10px; }
+
+button.primary {
+  padding: 14px;
+  background: var(--mango);
+  color: var(--berenjena);
+  font-weight: 800;
+  font-size: 1.05rem;
+  border: none;
+  border-radius: 14px;
+  cursor: pointer;
+}
+button.primary:hover { background: #FFC56E; }
+button.primary:active { transform: translateY(1px); }
+button.secondary {
+  padding: 0 18px;
+  background: var(--uva-hi);
+  color: var(--coco);
+  font-weight: 700;
+  border: none;
+  border-radius: 14px;
+  cursor: pointer;
+}
+button.secondary:hover { background: #5E3469; }
+.add-row { display: flex; gap: 8px; margin-top: 10px; }
+.add-row input { flex: 1; }
+
+button.link, a.link { background: none; border: none; padding: 0; color: var(--mango); cursor: pointer; text-decoration: none; }
+
+/* ---------- stars ---------- */
+.stars { display: flex; gap: 2px; }
+.stars button {
+  padding: 0 2px;
+  background: none;
+  border: none;
+  font-size: 2.25rem;
+  line-height: 1;
+  color: var(--uva-hi);
+  cursor: pointer;
+}
+.stars button.on { color: var(--mango); }
+.stars-sm { color: var(--mango); letter-spacing: 1px; }
+
+/* ---------- city picker ---------- */
+.city-picker { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 16px; }
+.city {
+  padding: 6px 14px;
+  background: none;
+  border: 2px solid var(--uva-hi);
+  border-radius: 999px;
+  font-weight: 600;
+  color: var(--lavanda);
+  cursor: pointer;
+}
+.city:hover { color: var(--coco); }
+.city.on { border-color: var(--mango); color: var(--coco); }
+
+/* ---------- who's going ---------- */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  background: var(--uva);
+  border: 2px solid transparent;
+  border-radius: 999px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.chip:has(input:checked) { border-color: var(--hibisco); }
+.chip input { margin: 0; accent-color: var(--hibisco); }
+
+/* ---------- result rows: divided, not boxed ---------- */
+.results { list-style: none; padding: 0; margin: 0; }
+.results li {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.results li strong { font-size: 1.1rem; font-weight: 700; }
+.results li.empty { justify-content: flex-start; color: var(--lavanda); border-bottom: none; }
+.score {
+  flex-shrink: 0;
+  font-size: 1.6rem;
+  font-weight: 800;
+  font-variation-settings: "opsz" 48;
+  line-height: 1;
+  color: var(--hibisco);
+}
+
+/* right-hand column on public rows: score, then raters and food */
+.stat { display: flex; flex-direction: column; align-items: flex-end; flex-shrink: 0; gap: 2px; text-align: right; }
+.stat .meta { font-size: 0.85rem; }
+
+/* group stats under a place */
+.groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin-top: 8px;
+  font-size: 0.9rem;
+  color: var(--lavanda);
+}
+.groups b { color: var(--hibisco); font-weight: 700; }
+
+.review { margin-top: 10px; font-size: 0.95rem; }
+.review b { font-weight: 600; }
+.review .food { margin-left: 8px; }
+.review p { margin: 2px 0 0; color: var(--lavanda); }
+
+[hidden] { display: none !important; } /* beat id rules like #new-place { display: flex } */
+
+/* ---------- rate: the unlocked place ---------- */
+.entry {
+  padding: 16px 18px;
+  background: var(--uva);
+  border-radius: 18px;
+}
+.entry strong { font-size: 1.3rem; }
+
+/* ---------- admin: the code to read out at the table ---------- */
+.code-result {
+  margin: 20px 0;
+  padding: 24px 16px;
+  text-align: center;
+  background: var(--hibisco);
+  color: var(--berenjena);
+  border-radius: 22px;
+  animation: pop 0.35s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+.code-value {
+  font-size: 3rem;
+  font-weight: 800;
+  font-variation-settings: "opsz" 96, "wdth" 75;
+  letter-spacing: 0.18em;
+  line-height: 1;
+}
+.code-result .meta { margin-top: 8px; color: var(--berenjena); font-weight: 600; }
+
+@keyframes pop {
+  from { transform: scale(0.9); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .code-result { animation: none; }
+}

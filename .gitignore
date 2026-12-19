@@ -1,0 +1,14 @@
+# Contains friends' names and ratings: never publish
+seed.sql
+
+# Local helper scripts (e.g. the admin password hasher)
+scripts/
+
+# Supabase CLI local state
+supabase/.temp/
+supabase/.branches/
+
+# Local / OS files
+.env*
+__pycache__/
+.DS_Store

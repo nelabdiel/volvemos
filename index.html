@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Volvemos?</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>Volvemos?</h1>
+    <a href="admin.html" class="link">Admin</a>
+  </header>
+
+  <nav>
+    <button data-tab="places" class="active">All places</button>
+    <button data-tab="rate">Rate</button>
+  </nav>
+
+  <main>
+    <!-- ALL PLACES -->
+    <section id="places" class="tab active">
+      <h2>All places</h2>
+      <div id="city-picker" class="city-picker"></div>
+      <p class="hint" id="places-hint"></p>
+      <ul id="place-list" class="results"></ul>
+    </section>
+
+    <!-- RATE -->
+    <section id="rate" class="tab">
+      <h2>Rate a meal</h2>
+      <form id="code-form">
+        <label>Code from the organizer
+          <input id="code" placeholder="e.g. K7M2QX" autocomplete="off" autocapitalize="characters">
+        </label>
+        <button type="submit" class="primary">Open</button>
+      </form>
+
+      <form id="rate-form" hidden>
+        <div class="entry">
+          <strong id="entry"></strong>
+          <div class="meta" id="entry-expires"></div>
+        </div>
+
+        <div>
+          <span class="field-label">Who are you?</span>
+          <div id="guest-picker" class="chips"></div>
+        </div>
+
+        <div>
+          <span class="field-label">Overall</span>
+          <div class="stars" id="stars">
+            <button type="button" data-v="1">★</button>
+            <button type="button" data-v="2">★</button>
+            <button type="button" data-v="3">★</button>
+            <button type="button" data-v="4">★</button>
+            <button type="button" data-v="5">★</button>
+          </div>
+        </div>
+
+        <div>
+          <span class="field-label">Food <span class="meta">(optional; tap again to clear)</span></span>
+          <div class="stars" id="food-stars">
+            <button type="button" data-v="1">★</button>
+            <button type="button" data-v="2">★</button>
+            <button type="button" data-v="3">★</button>
+            <button type="button" data-v="4">★</button>
+            <button type="button" data-v="5">★</button>
+          </div>
+        </div>
+
+        <div>
+          <span class="field-label">Drinks <span class="meta">(optional; tap again to clear)</span></span>
+          <div class="stars" id="drinks-stars">
+            <button type="button" data-v="1">★</button>
+            <button type="button" data-v="2">★</button>
+            <button type="button" data-v="3">★</button>
+            <button type="button" data-v="4">★</button>
+            <button type="button" data-v="5">★</button>
+          </div>
+        </div>
+
+        <textarea id="comment" rows="3" placeholder="What did you think? (optional)"></textarea>
+        <button type="submit" class="primary">Save review</button>
+      </form>
+      <p id="rate-msg" class="hint"></p>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="api.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

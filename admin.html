@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin | Volvemos?</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="admin-page">
+  <header>
+    <h1>Admin</h1>
+    <a href="./" class="link">← Back</a>
+  </header>
+
+  <main>
+    <!-- LOGIN -->
+    <form id="login-form">
+      <label>Password
+        <input id="password" type="password" autocomplete="current-password">
+      </label>
+      <button type="submit" class="primary">Log in</button>
+    </form>
+
+    <!-- PANEL -->
+    <div id="panel" hidden>
+      <nav>
+        <button data-tab="decide" class="active">Decide</button>
+        <button data-tab="visits">Visits</button>
+        <button data-tab="new-code">New code</button>
+      </nav>
+
+      <!-- DECIDE -->
+      <section id="decide" class="tab active">
+        <h2>Where and who?</h2>
+        <div id="decide-city" class="city-picker"></div>
+        <div id="who" class="chips"></div>
+
+        <h3>You'd all go back</h3>
+        <p class="hint">Every one of you rated these 4★ or more.</p>
+        <ul id="loved" class="results"></ul>
+
+        <h3>Your friends would go back</h3>
+        <p class="hint">None of you have been. Friends who went rated them 4★ or more.</p>
+        <ul id="new" class="results"></ul>
+      </section>
+
+      <!-- VISITS -->
+      <section id="visits" class="tab">
+        <h2>Visits</h2>
+        <p class="hint">Each group's average. Visits with fewer than 2 reviews are left out.</p>
+        <ul id="visit-list" class="results"></ul>
+      </section>
+
+      <!-- NEW CODE -->
+      <section id="new-code" class="tab">
+        <h2>New meal code</h2>
+        <form id="code-form">
+          <label>Place
+            <select id="place-select"></select>
+          </label>
+
+          <div id="new-place">
+            <input id="np-name" placeholder="Name">
+            <input id="np-area" placeholder="Area / neighborhood (optional)">
+            <input id="np-kind" placeholder="Type, e.g. tacos, bar, ramen (optional)">
+            <select id="np-price">
+              <option value="">Price (optional)</option>
+              <option>$</option>
+              <option>$$</option>
+              <option>$$$</option>
+              <option>$$$$</option>
+            </select>
+            <select id="np-city"></select>
+            <div id="np-new-city" hidden>
+              <input id="np-city-name" placeholder="City, e.g. San Juan">
+              <input id="np-state" placeholder="State, e.g. PR">
+            </div>
+          </div>
+
+          <div>
+            <span class="field-label">Who's at the table?</span>
+            <div id="guest-chips" class="chips"></div>
+            <div class="add-row">
+              <input id="new-guest" placeholder="Someone new" autocomplete="off">
+              <button type="button" id="add-new-guest" class="secondary">Add</button>
+            </div>
+          </div>
+
+          <button type="submit" class="primary">Generate 60-minute code</button>
+        </form>
+
+        <div id="code-result" class="code-result" hidden>
+          <div id="code-value" class="code-value"></div>
+          <div id="code-info" class="meta"></div>
+        </div>
+
+        <h3>Active codes</h3>
+        <p class="hint">Add someone who joined late. The same code keeps working.</p>
+        <ul id="active-list" class="results"></ul>
+      </section>
+
+      <p><button id="logout" class="link">Log out</button></p>
+    </div>
+
+    <p id="msg" class="hint"></p>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="api.js"></script>
+  <script src="admin.js"></script>
+</body>
+</html>
